@@ -125,6 +125,5 @@ Each transaction has a specific status (`TransactionStatus`):
 
 - **External Transfers**: The `TRANSFER_EXTERNAL` type is defined but not fully implemented as it requires integration with external banking systems
 - **Advanced Notifications**: While notification infrastructure exists through `TransactionErrorNotifier`, it's not actively used yet
-- **Transaction Analytics**: Future versions will include transaction analysis and reporting features
 
 The transaction system forms the backbone of BankApp's financial operations, ensuring that all monetary transactions are processed securely, consistently, and reliably.
