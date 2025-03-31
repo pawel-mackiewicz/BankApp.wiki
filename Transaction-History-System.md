@@ -32,20 +32,78 @@ The transaction history system is built according to a multi-layered architectur
    - Handles filters and sorting options on the client side
 
 ### Sequence Diagram
+
+#### getTransactions()
 ```mermaid
 sequenceDiagram
     participant U as User
     participant C as TransactionHistoryRestController
     participant S as TransactionHistoryService
+    participant AS as AccountService
+    participant TS as TransactionService
     participant F as TransactionFilterService
-
+    
     U->>C: Submit request (user, filter parameters)
     C->>S: getTransactionHistory(user.getId(), filter)
-    S->>S: Verify account ownership (throws AccountOwnershipException if invalid)
-    S->>F: Filter and sort transactions using enums
+    
+    S->>AS: getAccountById(accountId)
+    AS-->>S: Return account
+    S->>S: verifyAccountOwnership(userId, accountId)
+    Note over S: Throws AccountOwnershipException if user does not own account
+    
+    S->>TS: getRecentTransactions(accountId, MAX_TRANSACTIONS)
+    TS-->>S: Return transactions list
+    
+    S->>F: filterTransactions(transactions, dateFrom, dateTo, type, amountFrom, amountTo, query)
     F-->>S: Return filtered transactions
-    S->>C: Return paginated transaction data
+    
+    S->>F: sortTransactions(filteredTransactions, sortBy, sortDirection)
+    Note over F: Modifies the list in-place
+    F-->>S: Return sorted transactions
+    
+    S->>S: createPaginatedResponse(transactions, page, size)
+    S-->>C: Return paginated transaction data
+    
     C-->>U: HTTP response with transaction history
+```
+
+#### exportTransactions()
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as TransactionHistoryRestController
+    participant S as TransactionHistoryService
+    participant AS as AccountService
+    participant TS as TransactionService
+    participant F as TransactionFilterService
+    participant E as TransactionExporter
+    
+    U->>C: Submit export request (user, filter, format)
+    C->>S: exportTransactions(user.getId(), filter, format)
+    
+    S->>AS: getAccountById(accountId)
+    AS-->>S: Return account
+    S->>S: verifyAccountOwnership(userId, accountId)
+    Note over S: Throws AccountOwnershipException if user does not own account
+    
+    S->>TS: getRecentTransactions(accountId, MAX_TRANSACTIONS)
+    TS-->>S: Return transactions list
+    
+    S->>F: filterTransactions(transactions, dateFrom, dateTo, type, amountFrom, amountTo, query)
+    F-->>S: Return filtered transactions
+    
+    S->>F: sortTransactions(filteredTransactions, sortBy, sortDirection)
+    F-->>S: Return sorted transactions
+    
+    S->>S: findExporter(format)
+    Note over S: Finds appropriate exporter (CSV, PDF, etc.)
+    
+    S->>E: exportTransactions(transactions)
+    E-->>S: Return byte[] with exported data
+    
+    S-->>C: Return response with exported data
+    C-->>U: HTTP response with exported file
 ```
 
 ## System Features
