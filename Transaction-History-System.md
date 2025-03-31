@@ -31,6 +31,23 @@ The transaction history system is built according to a multi-layered architectur
    - Implements dynamic data loading and pagination
    - Handles filters and sorting options on the client side
 
+### Sequence Diagram
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as TransactionHistoryRestController
+    participant S as TransactionHistoryService
+    participant F as TransactionFilterService
+
+    U->>C: Submit request (user, filter parameters)
+    C->>S: getTransactionHistory(user.getId(), filter)
+    S->>S: Verify account ownership (throws AccountOwnershipException if invalid)
+    S->>F: Filter and sort transactions using enums
+    F-->>S: Return filtered transactions
+    S->>C: Return paginated transaction data
+    C-->>U: HTTP response with transaction history
+```
+
 ## System Features
 
 ### Displaying Transactions
