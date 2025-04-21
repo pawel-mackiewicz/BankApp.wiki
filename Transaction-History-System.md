@@ -1,110 +1,34 @@
 # Transaction History System in BankApp
 
-BankApp implements a comprehensive transaction history system that allows users to view, filter, sort, and export history of financial operations on their bank accounts in a secure and efficient manner.
+BankApp implements a comprehensive transaction history system that allows users to view, filter, sort, and export
+history of financial operations on their bank accounts in a secure and efficient manner.
 
 ## System Architecture
 
 The transaction history system is built according to a multi-layered architecture pattern:
 
-1. **Controller Layer** (`TransactionHistoryController`, `TransactionHistoryRestController`)
-   - Handles HTTP requests related to transaction history
-   - Implements REST API endpoints for retrieving and exporting data
-   - Passes requests to appropriate services and returns responses to clients
+1. **Controller Layer** (`TransactionHistoryRestController`)
+    - Handles HTTP requests related to transaction history
+    - Implements REST API endpoints for retrieving and exporting data
+   - Manages authorization via Spring Security annotations
+   - Exposes REST API interface through `TransactionHistoryRestControllerInterface`
 
 2. **Service Layer** (`TransactionHistoryService`)
-   - Provides a unified interface for operations related to transaction history
-   - Verifies user permissions to access transaction data
-   - Delegates filtering and sorting tasks to specialized services
-   - Coordinates data export in various formats
+    - Provides a unified interface for operations related to transaction history
+    - Verifies user permissions to access transaction data
+    - Delegates filtering and sorting tasks to specialized services
+    - Coordinates data export in various formats
+   - Manages pagination of results with a limit of 100 recent transactions
 
 3. **Filtering and Sorting Layer** (`TransactionFilterService`)
-   - Implements business logic for filtering transactions based on multiple criteria
-   - Provides a mechanism for sorting results by different fields
-   - Handles text search in transaction titles and details
+    - Implements business logic for filtering transactions based on multiple criteria
+    - Provides a mechanism for sorting results by different fields
+    - Handles text search in transaction titles and details
 
 4. **Data Export Layer** (`TransactionExporter`, various implementations)
-   - Implements strategies for data export in different formats
-   - Uses the strategy pattern for flexible handling of various export formats
-
-5. **Presentation Layer** (JavaScript components)
-   - Provides an interactive user interface
-   - Implements dynamic data loading and pagination
-   - Handles filters and sorting options on the client side
-
-### Sequence Diagram
-
-#### getTransactions()
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant C as TransactionHistoryRestController
-    participant S as TransactionHistoryService
-    participant AS as AccountService
-    participant TS as TransactionService
-    participant F as TransactionFilterService
-    
-    U->>C: Submit request (user, filter parameters)
-    C->>S: getTransactionHistory(user.getId(), filter)
-    
-    S->>AS: getAccountById(accountId)
-    AS-->>S: Return account
-    S->>S: verifyAccountOwnership(userId, accountId)
-    Note over S: Throws AccountOwnershipException if user does not own account
-    
-    S->>TS: getRecentTransactions(accountId, MAX_TRANSACTIONS)
-    TS-->>S: Return transactions list
-    
-    S->>F: filterTransactions(transactions, dateFrom, dateTo, type, amountFrom, amountTo, query)
-    F-->>S: Return filtered transactions
-    
-    S->>F: sortTransactions(filteredTransactions, sortBy, sortDirection)
-    Note over F: Modifies the list in-place
-    F-->>S: Return sorted transactions
-    
-    S->>S: createPaginatedResponse(transactions, page, size)
-    S-->>C: Return paginated transaction data
-    
-    C-->>U: HTTP response with transaction history
-```
-
-#### exportTransactions()
-
-```mermaid
-sequenceDiagram
-    participant U as User
-    participant C as TransactionHistoryRestController
-    participant S as TransactionHistoryService
-    participant AS as AccountService
-    participant TS as TransactionService
-    participant F as TransactionFilterService
-    participant E as TransactionExporter
-    
-    U->>C: Submit export request (user, filter, format)
-    C->>S: exportTransactions(user.getId(), filter, format)
-    
-    S->>AS: getAccountById(accountId)
-    AS-->>S: Return account
-    S->>S: verifyAccountOwnership(userId, accountId)
-    Note over S: Throws AccountOwnershipException if user does not own account
-    
-    S->>TS: getRecentTransactions(accountId, MAX_TRANSACTIONS)
-    TS-->>S: Return transactions list
-    
-    S->>F: filterTransactions(transactions, dateFrom, dateTo, type, amountFrom, amountTo, query)
-    F-->>S: Return filtered transactions
-    
-    S->>F: sortTransactions(filteredTransactions, sortBy, sortDirection)
-    F-->>S: Return sorted transactions
-    
-    S->>S: findExporter(format)
-    Note over S: Finds appropriate exporter (CSV, PDF, etc.)
-    
-    S->>E: exportTransactions(transactions)
-    E-->>S: Return byte[] with exported data
-    
-    S-->>C: Return response with exported data
-    C-->>U: HTTP response with exported file
-```
+    - Implements strategies for data export in different formats
+   - Currently supports CSV (default) and PDF formats
+    - Uses the strategy pattern for flexible handling of various export formats
 
 ## System Features
 
@@ -119,12 +43,15 @@ sequenceDiagram
 ### Transaction Filtering
 
 The system allows filtering transactions based on the following criteria:
+
 - Date range (`dateFrom`, `dateTo`)
 - Transaction type (`type` - DEPOSIT, WITHDRAWAL, TRANSFER_OWN, etc.)
+- Transaction status (`status` - NEW, COMPLETED, FAILED, etc.)
 - Amount range (`amountFrom`, `amountTo`)
 - Text search (`query`) - searches transaction titles and account data
 
 Filtering is done by:
+
 1. Passing filtering parameters to the `TransactionHistoryService`
 2. Applying filters through `TransactionFilterService` using Java streams
 3. Returning a filtered, paginated list of results
@@ -132,6 +59,7 @@ Filtering is done by:
 ### Transaction Sorting
 
 The system allows sorting results by various criteria:
+
 - Transaction date (default sorting, descending - newest first)
 - Transaction amount
 - Transaction type
@@ -141,10 +69,12 @@ Sorting is implemented dynamically with the ability to toggle the sorting direct
 ### Data Export
 
 The system offers export of transaction history in various formats:
+
 - CSV (default format)
 - PDF (with formatting, colors, and headers)
 
 Export process:
+
 1. User selects the format and initiates export
 2. Server identifies the appropriate `TransactionExporter` based on the format
 3. Transaction data is retrieved, filtered, and sorted
@@ -156,41 +86,47 @@ Export process:
 The system implements several security mechanisms:
 
 - **Account Ownership Verification**:
-  - The `verifyAccountOwnership` method ensures that users have access only to their own transactions
-  - Attempt to access someone else's account data results in an `AccountOwnershipException`
+    - Spring Security's `@PreAuthorize` annotation ensures that users have access only to their own transactions
+    - Authentication uses `@AuthenticationPrincipal` to access the current user
+    - Custom `IdAccountAuthorizationService` validates account ownership
 
 - **Error Handling**:
-  - Centralization of exception handling through `TransactionFilterException`
-  - Safe communication of error information to the user
-  - Detailed diagnostic logging for developers
+    - Centralization of exception handling through hierarchy of exceptions
+    - Base exception class `TransactionBaseException` with error codes
+    - Specific exceptions like `InsufficientFundsException` with user-friendly messages
+    - Safe communication of error information to the user
+    - Detailed diagnostic logging for developers
 
 - **API Security**:
-  - All endpoints require user authentication
+    - All endpoints require user authentication
+  - REST endpoints are protected with proper authorization checks
 
 ## Detailed Implementation
 
 - **Design Patterns**:
-  - Strategy (`TransactionExporter`)
-  - Facade (`TransactionHistoryService`)
-  - DTO (`TransactionFilterDTO`)
-  - Decorator (wrapping HTTP responses for export)
+    - Strategy (`TransactionExporter` with implementations like `CsvTransactionExporter`, `PdfTransactionExporter`)
+    - Builder (`AbstractTransactionBuilder` for transaction creation)
+    - Facade (`TransactionHistoryService`)
+    - DTO (`TransactionFilterRequest`, `TransactionResponse`)
+    - Decorator (wrapping HTTP responses for export)
 
 - **Pagination**:
-  - Implementation through Spring Data's `PageImpl` class
-  - Dynamic loading of subsequent pages in the user interface
-  - Infinite scrolling using JavaScript
+    - Implementation through Spring Data's `PageImpl` class
+    - Dynamic loading of subsequent pages in the user interface
+  - Custom pagination in `TransactionHistoryService.createPaginatedResponse`
+    - Infinite scrolling using JavaScript
 
 - **Extensibility**:
-  - Adding new export formats requires only implementing the `TransactionExporter` interface
-  - Dynamic identification and use of exporters through a collection managed by Spring
+    - Adding new export formats requires only implementing the `TransactionExporter` interface
+  - Dynamic identification and use of exporters through dependency injection
 
 - **Frontend**:
-  - Modular JavaScript architecture divided into:
-    - Application state (`TransactionState`)
-    - Server communication API (`TransactionAPI`)
-    - UI Components (`TransactionUI`)
-    - Event handling (`TransactionEvents`)
-  - Responsive user interface working on various devices
+    - Modular JavaScript architecture divided into:
+        - Application state (`TransactionState`)
+        - Server communication API (`TransactionAPI`)
+        - UI Components (`TransactionUI`)
+        - Event handling (`TransactionEvents`)
+    - Responsive user interface working on various devices
 
 ## Future Improvements
 
@@ -199,4 +135,5 @@ The system implements several security mechanisms:
 - **Data Visualization** - charts and graphs showing trends and patterns in transactions
 - **Transaction Categorization** - automatic assignment of transactions to categories for better analysis
 
-The transaction history system is a key element of BankApp, enabling users to have full insight into their financial operations with the possibility of advanced analysis and data export.
+The transaction history system is a key element of BankApp, enabling users to have full insight into their financial
+operations with the possibility of advanced analysis and data export.
