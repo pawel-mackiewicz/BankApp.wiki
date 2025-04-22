@@ -1,6 +1,6 @@
-# Exception Handling System
+# Error Handling System
 
-BankApp implements a comprehensive exception handling system that ensures consistent error handling, logging, and transformation into standardized API responses, maintaining clarity and informativeness of messages for end users.
+BankApp implements a comprehensive error handling system that ensures consistent error handling, logging, and transformation into standardized API responses, maintaining clarity and informativeness of messages for end users.
 
 ## Core Components
 
